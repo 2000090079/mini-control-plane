@@ -1,0 +1,90 @@
+version: '3.9'
+
+services:
+  service-a:
+    build: ./services/service-a
+    container_name: service-a
+    environment:
+      SERVICE_NAME: service-a
+      PORT: 3001
+      FAILURE_RATE: "0.1"
+      BASE_LATENCY_MS: "40"
+      LATENCY_JITTER_MS: "160"
+    ports:
+      - "3001:3001"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  service-b:
+    build: ./services/service-b
+    container_name: service-b
+    environment:
+      SERVICE_NAME: service-b
+      PORT: 3002
+      FAILURE_RATE: "0.2"
+      BASE_LATENCY_MS: "80"
+      LATENCY_JITTER_MS: "300"
+    ports:
+      - "3002:3002"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3002/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  service-c:
+    build: ./services/service-c
+    container_name: service-c
+    environment:
+      SERVICE_NAME: service-c
+      PORT: 3003
+      FAILURE_RATE: "0.05"
+      BASE_LATENCY_MS: "20"
+      LATENCY_JITTER_MS: "80"
+    ports:
+      - "3003:3003"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3003/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  router:
+    build: ./router
+    container_name: router
+    environment:
+      PORT: 3000
+      SERVICE_A_URL: http://service-a:3001
+      SERVICE_B_URL: http://service-b:3002
+      SERVICE_C_URL: http://service-c:3003
+      POLL_INTERVAL_MS: "5000"
+      HEALTH_TIMEOUT_MS: "2000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      - service-a
+      - service-b
+      - service-c
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: ./dashboard
+      args:
+        VITE_ROUTER_URL: ""
+    container_name: dashboard
+    ports:
+      - "8080:80"
+    depends_on:
+      - router
+    restart: unless-stopped
+
+networks:
+  default:
+    name: control-plane-net
